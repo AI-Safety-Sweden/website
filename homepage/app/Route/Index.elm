@@ -551,7 +551,12 @@ type ProfileLink
 
 teamMembers : List TeamMember
 teamMembers =
-    [ { name = "Simon Holm"
+    [ { name = "Naureen"
+      , role = "Director AI Safety Sweden"
+      , profile = Just (LinkedIn "https://www.linkedin.com/in/naureen/")
+      , photo = Just "/team/naureen.jpg"
+      }
+    , { name = "Simon Holm"
       , role = "AI safety fieldbuilder"
       , profile = Just (LinkedIn "https://www.linkedin.com/in/simonholm97/")
       , photo = Just "/team/simon.jpg"
@@ -580,11 +585,6 @@ teamMembers =
       , role = "AI governance researcher"
       , profile = Just (LinkedIn "https://www.linkedin.com/in/vivianne-manlai-a2130721b/")
       , photo = Just "/team/vivianne.jpg"
-      }
-    , { name = "Naureen"
-      , role = "Director AI Safety Sweden"
-      , profile = Just (LinkedIn "https://www.linkedin.com/in/naureen/")
-      , photo = Just "/team/naureen.jpg"
       }
     ]
 

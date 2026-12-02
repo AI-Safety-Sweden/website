@@ -551,7 +551,7 @@ type ProfileLink
 
 teamMembers : List TeamMember
 teamMembers =
-    [ { name = "Naureen"
+    [ { name = "Naureen Nayyar"
       , role = "Director AI Safety Sweden"
       , profile = Just (LinkedIn "https://www.linkedin.com/in/naureen/")
       , photo = Just "/team/naureen.jpg"

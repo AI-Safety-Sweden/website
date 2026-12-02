@@ -581,6 +581,11 @@ teamMembers =
       , profile = Just (LinkedIn "https://www.linkedin.com/in/vivianne-manlai-a2130721b/")
       , photo = Just "/team/vivianne.jpg"
       }
+    , { name = "Naureen"
+      , role = "Director AI Safety Sweden"
+      , profile = Just (LinkedIn "https://www.linkedin.com/in/naureen/")
+      , photo = Just "/team/naureen.jpg"
+      }
     ]
 
 

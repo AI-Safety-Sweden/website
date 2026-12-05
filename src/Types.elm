@@ -34,6 +34,7 @@ type alias FrontendModel =
     , zone : Time.Zone
     , time : Time.Posix
     , page : Page
+    , windowWidth : Int
     }
 
 
@@ -55,6 +56,7 @@ type alias LoggedInModel =
     , hoveredChartDay : Maybe String
     , formProgress : List FormProgress
     , hoveredProgressBar : Maybe Int
+    , signupsPage : Int
     }
 
 
@@ -102,6 +104,7 @@ type FrontendMsg
     | UrlChanged Url
     | GotZone Time.Zone
     | GotTime Time.Posix
+    | GotWindowWidth Int
     | LoginFormMsg LoginForm.Msg
     | PressedLogOut
     | UserTableMsg UserTable.Msg
@@ -116,6 +119,7 @@ type FrontendMsg
     | UnhoveredChart
     | HoveredProgressBar Int
     | UnhoveredProgressChart
+    | PressedSignupsPage Int
 
 
 type ToBackend

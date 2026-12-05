@@ -6,9 +6,19 @@
 // Uses the same SIGNUP_FORWARD_URL and SIGNUP_SECRET as join.mjs, posting to /_r/form-progress
 // next to /_r/signup.
 
+// Search engine crawlers and headless browsers run the form's JavaScript too. They say what they
+// are in their user agent, so their visits are dropped instead of counting as "only opened it".
+const botUserAgent =
+  /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|inspectiontool|python|curl|wget|httpclient|phantomjs|puppeteer|playwright|selenium/i;
+
 export default async (request) => {
   if (request.method !== "POST") {
     return new Response(null, { status: 405 });
+  }
+
+  const userAgent = request.headers.get("user-agent") ?? "";
+  if (userAgent === "" || botUserAgent.test(userAgent)) {
+    return new Response(null, { status: 204 });
   }
 
   let body;

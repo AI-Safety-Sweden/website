@@ -16,6 +16,7 @@ import Effect.Browser exposing (UrlRequest)
 import Effect.Browser.Navigation exposing (Key)
 import Effect.Lamdera exposing (ClientId, SessionId)
 import EmailAddress exposing (EmailAddress)
+import FormProgress exposing (FormProgress)
 import Id exposing (Id, SubmissionId, UserId)
 import LoginForm exposing (LoginForm)
 import Postmark
@@ -52,6 +53,8 @@ type alias LoggedInModel =
     , expandedSubmission : Maybe (Id SubmissionId)
     , confirmDeleteSubmission : Maybe (Id SubmissionId)
     , hoveredChartDay : Maybe String
+    , formProgress : List FormProgress
+    , hoveredProgressBar : Maybe Int
     }
 
 
@@ -60,6 +63,7 @@ type alias AdminData =
     , users : SeqDict (Id UserId) User
     , submissions : SeqDict (Id SubmissionId) Submission
     , notifyOnSignup : Bool
+    , formProgress : List FormProgress
     }
 
 
@@ -70,6 +74,7 @@ type alias BackendModel =
     , pendingLogins : SeqDict SessionId PendingLogin
     , submissions : SeqDict (Id SubmissionId) Submission
     , signupNotifications : SeqDict (Id UserId) SignupNotifications
+    , formProgress : SeqDict String FormProgress
     , secretCounter : Int
     , serverSecret : SecretId ServerSecret
     }
@@ -109,6 +114,8 @@ type FrontendMsg
     | PressedCancelDeleteSubmission
     | HoveredChartDay String
     | UnhoveredChart
+    | HoveredProgressBar Int
+    | UnhoveredProgressChart
 
 
 type ToBackend

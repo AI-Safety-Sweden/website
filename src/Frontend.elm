@@ -11,6 +11,7 @@ import Effect.Lamdera as Lamdera
 import Effect.Subscription as Subscription
 import Effect.Task as Task
 import Effect.Time as Time
+import FormProgress exposing (FormProgress)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events
@@ -193,6 +194,12 @@ update msg model =
         UnhoveredChart ->
             updateLoggedIn (\loggedIn -> ( { loggedIn | hoveredChartDay = Nothing }, Command.none )) model
 
+        HoveredProgressBar answered ->
+            updateLoggedIn (\loggedIn -> ( { loggedIn | hoveredProgressBar = Just answered }, Command.none )) model
+
+        UnhoveredProgressChart ->
+            updateLoggedIn (\loggedIn -> ( { loggedIn | hoveredProgressBar = Nothing }, Command.none )) model
+
         PressedDeleteSubmission submissionId ->
             updateLoggedIn (\loggedIn -> ( { loggedIn | confirmDeleteSubmission = Just submissionId }, Command.none )) model
 
@@ -254,6 +261,8 @@ loggedInPage data =
         , expandedSubmission = Nothing
         , confirmDeleteSubmission = Nothing
         , hoveredChartDay = Nothing
+        , formProgress = data.formProgress
+        , hoveredProgressBar = Nothing
         }
 
 
@@ -380,6 +389,7 @@ loggedInView zone time model =
             , signupsPerDayChart zone time model
             , submissionsView zone model
             ]
+        , section "Signup form progress" (formProgressView model)
         , section "Users"
             [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
                 [ Html.text "Only these people can log in. Click a cell to edit it." ]
@@ -579,6 +589,221 @@ signupsPerDayChart zone time model =
 
         Nothing ->
             Html.text ""
+
+
+formProgressView : LoggedInModel -> List (Html FrontendMsg)
+formProgressView model =
+    let
+        total : Int
+        total =
+            List.length model.formProgress
+
+        notFinished : List FormProgress
+        notFinished =
+            List.filter (\visit -> not visit.finished) model.formProgress
+
+        onlyOpened : Int
+        onlyOpened =
+            List.filter (\visit -> visit.answered == 0) notFinished |> List.length
+
+        finished : Int
+        finished =
+            total - List.length notFinished
+    in
+    if total == 0 then
+        [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
+            [ Html.text "Nobody has opened the signup form since this started being tracked." ]
+        ]
+
+    else
+        [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
+            [ Html.text
+                ("How far each of the "
+                    ++ String.fromInt total
+                    ++ " visits to the signup form got. Only the number of answered questions is recorded, never the answers. Visits from people still filling in the form count as not finished."
+                )
+            ]
+        , Html.div
+            [ Attr.style "display" "grid"
+            , Attr.style "grid-template-columns" "auto 1fr auto"
+            , Attr.style "align-items" "center"
+            , Attr.style "gap" "8px 12px"
+            , Attr.style "margin-bottom" "24px"
+            ]
+            (List.concatMap
+                (\( label, count ) ->
+                    [ Html.span [ Attr.style "font-size" "14px", Attr.style "color" Style.textMuted ] [ Html.text label ]
+                    , Html.div [ Attr.style "height" "20px", Attr.style "background" Style.surface, Attr.style "border-radius" "0 4px 4px 0" ]
+                        [ Html.div
+                            [ Attr.style "height" "100%"
+                            , Attr.style "width" (String.fromFloat (100 * toFloat count / toFloat total) ++ "%")
+                            , Attr.style "background" Style.accent
+                            , Attr.style "border-radius" "0 4px 4px 0"
+                            ]
+                            []
+                        ]
+                    , Html.span [ Attr.style "font-size" "14px", Attr.style "font-variant-numeric" "tabular-nums" ]
+                        [ Html.text (String.fromInt count ++ " (" ++ String.fromInt (round (100 * toFloat count / toFloat total)) ++ "%)") ]
+                    ]
+                )
+                [ ( "Only opened it", onlyOpened )
+                , ( "Answered some questions", List.length notFinished - onlyOpened )
+                , ( "Signed up", finished )
+                ]
+            )
+        , answeredBeforeLeavingChart model.hoveredProgressBar notFinished
+        ]
+
+
+{-| For the visits that didn't sign up, how many questions they answered before leaving.
+-}
+answeredBeforeLeavingChart : Maybe Int -> List FormProgress -> Html FrontendMsg
+answeredBeforeLeavingChart hovered notFinished =
+    let
+        counts : Dict Int Int
+        counts =
+            List.foldl
+                (\visit dict -> Dict.update visit.answered (\count -> Just (Maybe.withDefault 0 count + 1)) dict)
+                Dict.empty
+                notFinished
+
+        mostAnswered : Int
+        mostAnswered =
+            Dict.keys counts |> List.maximum |> Maybe.withDefault 0
+
+        maxCount : Int
+        maxCount =
+            Dict.values counts |> List.maximum |> Maybe.withDefault 1
+
+        bars : List Int
+        bars =
+            List.range 0 mostAnswered
+
+        axisLabel : String -> Html msg
+        axisLabel text =
+            Html.span [ Attr.style "font-size" "13px", Attr.style "color" Style.textFaint ] [ Html.text text ]
+    in
+    if List.isEmpty notFinished then
+        Html.text ""
+
+    else
+        Html.div []
+            [ Html.div
+                [ Attr.style "font-size" "14px", Attr.style "color" Style.textMuted, Attr.style "margin-bottom" "8px" ]
+                [ Html.text "Questions answered by visits that didn't sign up" ]
+            , Html.div [ Attr.style "display" "flex", Attr.style "gap" "8px" ]
+                [ Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "flex-direction" "column"
+                    , Attr.style "justify-content" "space-between"
+                    , Attr.style "align-items" "flex-end"
+                    , Attr.style "height" "120px"
+                    , Attr.style "margin-top" "-7px"
+                    , Attr.style "margin-bottom" "-7px"
+                    ]
+                    [ axisLabel (String.fromInt maxCount), axisLabel "0" ]
+                , Html.div [ Attr.style "flex" "1", Attr.style "min-width" "0" ]
+                    [ Html.div
+                        [ Attr.style "display" "flex"
+                        , Attr.style "align-items" "flex-end"
+                        , Attr.style "gap" "2px"
+                        , Attr.style "height" "120px"
+                        , Attr.style "border-bottom" ("1px solid " ++ Style.borderStrong)
+                        , Attr.style "background"
+                            ("linear-gradient(" ++ Style.border ++ ", " ++ Style.border ++ ") top / 100% 1px no-repeat")
+                        , Html.Events.onMouseLeave UnhoveredProgressChart
+                        ]
+                        (List.map
+                            (\answered ->
+                                let
+                                    count : Int
+                                    count =
+                                        Dict.get answered counts |> Maybe.withDefault 0
+
+                                    isHovered : Bool
+                                    isHovered =
+                                        hovered == Just answered
+                                in
+                                Html.div
+                                    [ Html.Events.onMouseEnter (HoveredProgressBar answered)
+                                    , Html.Events.onClick (HoveredProgressBar answered)
+                                    , Attr.style "position" "relative"
+                                    , Attr.style "flex" "1"
+                                    , Attr.style "height" "100%"
+                                    , Attr.style "display" "flex"
+                                    , Attr.style "align-items" "flex-end"
+                                    ]
+                                    (Html.div
+                                        [ Attr.style "width" "100%"
+                                        , Attr.style "height" (String.fromFloat (100 * toFloat count / toFloat maxCount) ++ "%")
+                                        , Attr.style "background"
+                                            (if isHovered then
+                                                Style.textStrong
+
+                                             else
+                                                Style.accent
+                                            )
+                                        , Attr.style "border-radius" "4px 4px 0 0"
+                                        ]
+                                        []
+                                        :: (if isHovered then
+                                                [ Html.div
+                                                    [ Attr.style "position" "absolute"
+                                                    , Attr.style "bottom" "calc(100% + 6px)"
+                                                    , if answered * 3 < List.length bars then
+                                                        Attr.style "left" "0"
+
+                                                      else if answered * 3 < List.length bars * 2 then
+                                                        Attr.style "left" "50%"
+
+                                                      else
+                                                        Attr.style "right" "0"
+                                                    , if answered * 3 < List.length bars || answered * 3 >= List.length bars * 2 then
+                                                        Attr.style "transform" "none"
+
+                                                      else
+                                                        Attr.style "transform" "translateX(-50%)"
+                                                    , Attr.style "padding" "4px 8px"
+                                                    , Attr.style "border-radius" "6px"
+                                                    , Attr.style "background" Style.textStrong
+                                                    , Attr.style "color" Style.background
+                                                    , Attr.style "font-size" "13px"
+                                                    , Attr.style "white-space" "nowrap"
+                                                    , Attr.style "pointer-events" "none"
+                                                    , Attr.style "z-index" "1"
+                                                    ]
+                                                    [ Html.text
+                                                        (String.fromInt count
+                                                            ++ (if count == 1 then
+                                                                    " visit answered "
+
+                                                                else
+                                                                    " visits answered "
+                                                               )
+                                                            ++ String.fromInt answered
+                                                            ++ (if answered == 1 then
+                                                                    " question"
+
+                                                                else
+                                                                    " questions"
+                                                               )
+                                                        )
+                                                    ]
+                                                ]
+
+                                            else
+                                                []
+                                           )
+                                    )
+                            )
+                            bars
+                        )
+                    , Html.div
+                        [ Attr.style "display" "flex", Attr.style "justify-content" "space-between", Attr.style "margin-top" "4px" ]
+                        [ axisLabel "0 answered", axisLabel (String.fromInt mostAnswered ++ " answered") ]
+                    ]
+                ]
+            ]
 
 
 {-| Every local date from the first time to the last, as Style.date strings. Steps from noon so that

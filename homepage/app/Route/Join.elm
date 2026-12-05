@@ -9,11 +9,14 @@ import Head.Seo as Seo
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events
+import Http
 import Json.Decode
+import Json.Encode
 import Pages.PageUrl exposing (PageUrl)
 import Pages.Url
 import PagesMsg exposing (PagesMsg)
 import Process
+import Random
 import RouteBuilder exposing (App, StatefulRoute)
 import Set exposing (Set)
 import Shared
@@ -28,6 +31,9 @@ type alias Model =
     , involvement : Maybe Involvement
     , checked : Dict String (Set String)
     , submitting : Bool
+    , progressId : String
+    , filled : Dict String (Set String)
+    , mostAnsweredSent : Maybe Int
     }
 
 
@@ -44,6 +50,20 @@ type Msg
     | TypedOther String String
     | SubmittedForm
     | SubmitTimedOut
+    | GotProgressId String
+    | FormChanged FormChange
+    | SentProgress (Result Http.Error ())
+
+
+{-| A change event from any input in the form. Only used to count answered questions: the value
+itself is never sent anywhere until the form is submitted.
+-}
+type alias FormChange =
+    { name : String
+    , inputType : String
+    , value : String
+    , checked : Bool
+    }
 
 
 type alias RouteParams =
@@ -79,7 +99,22 @@ data =
 
 init : App Data ActionData RouteParams -> Shared.Model -> ( Model, Effect Msg )
 init app _ =
-    ( { city = cityFromUrl app.url, involvement = Nothing, checked = Dict.empty, submitting = False }, Effect.none )
+    ( { city = cityFromUrl app.url
+      , involvement = Nothing
+      , checked = Dict.empty
+      , submitting = False
+      , progressId = ""
+      , filled = Dict.empty
+      , mostAnsweredSent = Nothing
+      }
+    , Random.generate GotProgressId progressIdGenerator |> Effect.fromCmd
+    )
+
+
+progressIdGenerator : Random.Generator String
+progressIdGenerator =
+    Random.list 20 (Random.uniform 'a' (String.toList "bcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+        |> Random.map String.fromList
 
 
 {-| The homepage's "Find your local group" links here with ?city=<city> to fill in the city question.
@@ -140,6 +175,109 @@ update _ _ msg model =
 
         SubmitTimedOut ->
             ( { model | submitting = False }, Effect.none )
+
+        GotProgressId progressId ->
+            sendProgressIfMore { model | progressId = progressId }
+
+        FormChanged change ->
+            sendProgressIfMore { model | filled = updateFilled change model.filled }
+
+        SentProgress _ ->
+            ( model, Effect.none )
+
+
+{-| Tells the backend how many questions have an answer, when that's more than it was told before.
+The first call, when the form opens, sends 0.
+-}
+sendProgressIfMore : Model -> ( Model, Effect Msg )
+sendProgressIfMore model =
+    let
+        answered : Int
+        answered =
+            answeredCount model.filled
+
+        isMore : Bool
+        isMore =
+            case model.mostAnsweredSent of
+                Just mostAnsweredSent ->
+                    answered > mostAnsweredSent
+
+                Nothing ->
+                    True
+    in
+    if model.progressId /= "" && isMore then
+        ( { model | mostAnsweredSent = Just answered }
+        , Http.post
+            { url = "/api/form-progress"
+            , body =
+                Http.jsonBody
+                    (Json.Encode.object
+                        [ ( "id", Json.Encode.string model.progressId )
+                        , ( "answered", Json.Encode.int answered )
+                        ]
+                    )
+            , expect = Http.expectWhatever SentProgress
+            }
+            |> Effect.fromCmd
+        )
+
+    else
+        ( model, Effect.none )
+
+
+{-| For each question, what's in it. Checkboxes add and remove their value, the "Other" text box of
+a checkbox question counts towards that question, and anything else is replaced by its latest value.
+-}
+updateFilled : FormChange -> Dict String (Set String) -> Dict String (Set String)
+updateFilled change filled =
+    if change.inputType == "checkbox" then
+        let
+            values : Set String
+            values =
+                Maybe.withDefault Set.empty (Dict.get change.name filled)
+        in
+        if change.checked then
+            Dict.insert change.name (Set.insert change.value values) filled
+
+        else
+            Dict.insert change.name (Set.remove change.value values) filled
+
+    else if String.endsWith "_other" change.name then
+        let
+            question : String
+            question =
+                String.dropRight 6 change.name
+
+            values : Set String
+            values =
+                Maybe.withDefault Set.empty (Dict.get question filled)
+        in
+        if String.trim change.value == "" then
+            Dict.insert question (Set.remove "_other_text" values) filled
+
+        else
+            Dict.insert question (Set.insert "_other_text" values) filled
+
+    else if String.trim change.value == "" then
+        Dict.remove change.name filled
+
+    else
+        Dict.insert change.name (Set.singleton "") filled
+
+
+answeredCount : Dict String (Set String) -> Int
+answeredCount filled =
+    Dict.filter (\name values -> name /= "website" && name /= "progress_id" && not (Set.isEmpty values)) filled
+        |> Dict.size
+
+
+decodeFormChange : Json.Decode.Decoder FormChange
+decodeFormChange =
+    Json.Decode.map4 FormChange
+        (Json.Decode.at [ "target", "name" ] Json.Decode.string)
+        (Json.Decode.at [ "target", "type" ] Json.Decode.string)
+        (Json.Decode.at [ "target", "value" ] Json.Decode.string)
+        (Json.Decode.at [ "target", "checked" ] Json.Decode.bool)
 
 
 subscriptions : RouteParams -> UrlPath -> Shared.Model -> Model -> Sub Msg
@@ -210,6 +348,7 @@ page model =
                 [ Attr.method "post"
                 , Attr.action "/api/join"
                 , Html.Events.on "submit" (Json.Decode.succeed SubmittedForm)
+                , Html.Events.on "change" (Json.Decode.map FormChanged decodeFormChange)
                 , Attr.style "margin-top" "48px"
                 , Attr.style "display" "flex"
                 , Attr.style "flex-direction" "column"
@@ -245,6 +384,7 @@ page model =
                         Nothing ->
                             []
                     , [ honeypot
+                      , Html.input [ Attr.type_ "hidden", Attr.name "progress_id", Attr.value model.progressId ] []
                       , consentView
                       , submitButton model.submitting
                       ]

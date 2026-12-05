@@ -4,7 +4,9 @@ module RPC exposing (lamdera_handleEndpoints)
 -}
 
 import Env
+import FormProgress exposing (FormProgress)
 import Id
+import Iso8601
 import Json.Decode
 import Json.Encode
 import LamderaRPC exposing (HttpBody(..), HttpRequest, RPCResult(..))
@@ -20,6 +22,9 @@ lamdera_handleEndpoints _ request model =
     case request.endpoint of
         "signup" ->
             signup request model
+
+        "form-progress" ->
+            formProgress request model
 
         _ ->
             ( ResultRaw 404 "Not Found" [] (BodyString "Unknown endpoint"), model, Cmd.none )
@@ -54,7 +59,10 @@ signup request model =
                                     |> Id.fromInt
                         in
                         ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool True ) ])
-                        , { model | submissions = SeqDict.insert submissionId submission model.submissions }
+                        , { model
+                            | submissions = SeqDict.insert submissionId submission model.submissions
+                            , formProgress = markFinished json submission model.formProgress
+                          }
                         , Task.perform (\() -> SubmissionReceived submissionId) (Task.succeed ())
                         )
 
@@ -91,3 +99,85 @@ isRepeat submission model =
 normalizeEmail : String -> String
 normalizeEmail email =
     String.toLower (String.trim email)
+
+
+{-| The signup form sends its progress id along with the answers, so the visit it came from counts as finished.
+-}
+markFinished : Json.Decode.Value -> Submission.Submission -> SeqDict.SeqDict String FormProgress -> SeqDict.SeqDict String FormProgress
+markFinished json submission progress =
+    case Json.Decode.decodeValue (Json.Decode.field "progressId" Json.Decode.string) json of
+        Ok progressId ->
+            if isValidProgressId progressId then
+                case SeqDict.get progressId progress of
+                    Just visit ->
+                        SeqDict.insert progressId { visit | finished = True } progress
+
+                    Nothing ->
+                        SeqDict.insert
+                            progressId
+                            { openedAt = submission.submittedAt, answered = List.length submission.answers, finished = True }
+                            progress
+
+            else
+                progress
+
+        Err _ ->
+            progress
+
+
+{-| The signup form posts here (through its Netlify function) when it opens, and again each time
+more of its questions have an answer. Only the number of answered questions is sent, never the answers.
+-}
+formProgress : HttpRequest -> BackendModel -> ( RPCResult, BackendModel, Cmd BackendMsg )
+formProgress request model =
+    case request.body of
+        BodyJson json ->
+            case Json.Decode.decodeValue decodeFormProgress json of
+                Ok { secret, id, answered, at } ->
+                    if secret /= Env.signupSecret then
+                        ( ResultRaw 401 "Unauthorized" [] (BodyString "Wrong secret"), model, Cmd.none )
+
+                    else if not (isValidProgressId id) || answered < 0 || answered > 100 then
+                        ( ResultRaw 400 "Bad Request" [] (BodyString "Invalid progress"), model, Cmd.none )
+
+                    else
+                        case SeqDict.get id model.formProgress of
+                            Just visit ->
+                                ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool True ) ])
+                                , { model | formProgress = SeqDict.insert id { visit | answered = max answered visit.answered } model.formProgress }
+                                , Cmd.none
+                                )
+
+                            Nothing ->
+                                if SeqDict.size model.formProgress >= FormProgress.maxRecords then
+                                    ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool False ) ]), model, Cmd.none )
+
+                                else
+                                    ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool True ) ])
+                                    , { model
+                                        | formProgress =
+                                            SeqDict.insert id { openedAt = at, answered = answered, finished = False } model.formProgress
+                                      }
+                                    , Cmd.none
+                                    )
+
+                Err error ->
+                    ( ResultRaw 400 "Bad Request" [] (BodyString (Json.Decode.errorToString error)), model, Cmd.none )
+
+        _ ->
+            ( ResultRaw 400 "Bad Request" [] (BodyString "Expected a JSON body"), model, Cmd.none )
+
+
+decodeFormProgress : Json.Decode.Decoder { secret : String, id : String, answered : Int, at : Time.Posix }
+decodeFormProgress =
+    Json.Decode.map4
+        (\secret id answered at -> { secret = secret, id = id, answered = answered, at = at })
+        (Json.Decode.field "secret" Json.Decode.string)
+        (Json.Decode.field "id" Json.Decode.string)
+        (Json.Decode.field "answered" Json.Decode.int)
+        (Json.Decode.field "at" Iso8601.decoder)
+
+
+isValidProgressId : String -> Bool
+isValidProgressId id =
+    String.length id >= 8 && String.length id <= 64 && String.all Char.isAlphaNum id

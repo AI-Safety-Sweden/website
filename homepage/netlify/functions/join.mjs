@@ -9,6 +9,8 @@
 //   { "secret": "...", "submittedAt": "2026-11-14T13:00:00.000Z", "answers": { "first_name": "Ada", "areas": ["interp", "other"], ... } }
 // Checkbox questions (areas, initiatives, contrib_types) are always lists, everything else is a string.
 // Questions the person didn't answer, or that weren't shown to them, are left out.
+// "progressId" is the random id the form used for /api/form-progress, so the admin page can count
+// that visit as finished. It's left out if the browser didn't run the form's JavaScript.
 
 const multipleChoice = new Set(["areas", "initiatives", "contrib_types"]);
 
@@ -48,7 +50,7 @@ export default async (request) => {
   const answers = {};
   for (const [name, value] of form.entries()) {
     // Every submission has accepted the privacy checkbox, so it isn't worth sending.
-    if (name === "website" || name === "privacy" || typeof value !== "string" || value.trim() === "") {
+    if (name === "website" || name === "privacy" || name === "progress_id" || typeof value !== "string" || value.trim() === "") {
       continue;
     }
     if (multipleChoice.has(name)) {
@@ -57,6 +59,8 @@ export default async (request) => {
       answers[name] = value.trim();
     }
   }
+
+  const progressId = form.get("progress_id");
 
   const url = Netlify.env.get("SIGNUP_FORWARD_URL");
   const secret = Netlify.env.get("SIGNUP_SECRET");
@@ -69,7 +73,12 @@ export default async (request) => {
     const response = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ secret, submittedAt: new Date().toISOString(), answers }),
+      body: JSON.stringify({
+        secret,
+        submittedAt: new Date().toISOString(),
+        answers,
+        ...(typeof progressId === "string" && progressId !== "" ? { progressId } : {}),
+      }),
       // The admin site normally answers in under a second. Give up well before Netlify's own
       // function timeout, so the person gets the error page instead of a hanging request.
       signal: AbortSignal.timeout(8000),

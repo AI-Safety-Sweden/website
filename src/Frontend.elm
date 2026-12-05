@@ -4,6 +4,8 @@ import Browser exposing (UrlRequest(..))
 import Browser.Navigation
 import Dict exposing (Dict)
 import Effect.Browser
+import Effect.Browser.Dom as Dom
+import Effect.Browser.Events
 import Effect.Browser.Navigation as Navigation exposing (Key)
 import Effect.Command as Command exposing (Command, FrontendOnly)
 import Effect.File.Download
@@ -55,16 +57,17 @@ app_ =
     , onUrlChange = UrlChanged
     , update = update
     , updateFromBackend = updateFromBackend
-    , subscriptions = \_ -> Subscription.none
+    , subscriptions = \_ -> Effect.Browser.Events.onResize (\width _ -> GotWindowWidth width)
     , view = view
     }
 
 
 init : Url -> Key -> ( FrontendModel, Command FrontendOnly ToBackend FrontendMsg )
 init _ key =
-    ( { key = key, zone = Time.utc, time = Time.millisToPosix 0, page = CheckingLogin }
+    ( { key = key, zone = Time.utc, time = Time.millisToPosix 0, page = CheckingLogin, windowWidth = 1100 }
     , Command.batch
         [ Lamdera.sendToBackend CheckLoginRequest
+        , Task.perform (\viewport -> GotWindowWidth (round viewport.viewport.width)) Dom.getViewport
         , Task.perform GotZone Time.here
         , Task.perform GotTime Time.now
         ]
@@ -90,6 +93,9 @@ update msg model =
 
         GotTime time ->
             ( { model | time = time }, Command.none )
+
+        GotWindowWidth width ->
+            ( { model | windowWidth = width }, Command.none )
 
         LoginFormMsg loginFormMsg ->
             case model.page of
@@ -200,6 +206,9 @@ update msg model =
         UnhoveredProgressChart ->
             updateLoggedIn (\loggedIn -> ( { loggedIn | hoveredProgressBar = Nothing }, Command.none )) model
 
+        PressedSignupsPage page ->
+            updateLoggedIn (\loggedIn -> ( { loggedIn | signupsPage = page }, Command.none )) model
+
         PressedDeleteSubmission submissionId ->
             updateLoggedIn (\loggedIn -> ( { loggedIn | confirmDeleteSubmission = Just submissionId }, Command.none )) model
 
@@ -263,6 +272,7 @@ loggedInPage data =
         , hoveredChartDay = Nothing
         , formProgress = data.formProgress
         , hoveredProgressBar = Nothing
+        , signupsPage = 0
         }
 
 
@@ -329,14 +339,14 @@ view model =
                     LoginForm.view loginForm |> Html.map LoginFormMsg
 
                 LoggedIn loggedIn ->
-                    loggedInView model.zone model.time loggedIn
+                    loggedInView model.zone model.time model.windowWidth loggedIn
             ]
         ]
     }
 
 
-loggedInView : Time.Zone -> Time.Posix -> LoggedInModel -> Html FrontendMsg
-loggedInView zone time model =
+loggedInView : Time.Zone -> Time.Posix -> Int -> LoggedInModel -> Html FrontendMsg
+loggedInView zone time windowWidth model =
     Html.div
         [ Attr.style "max-width" "1100px"
         , Attr.style "margin" "0 auto"
@@ -387,7 +397,7 @@ loggedInView zone time model =
                     Style.smallButton PressedExportSignups "Export as JSON"
                 ]
             , signupsPerDayChart zone time model
-            , submissionsView zone model
+            , submissionsView zone windowWidth model
             ]
         , section "Signup form progress" (formProgressView model)
         , section "Users"
@@ -838,41 +848,162 @@ daysBetween zone first last =
     step noonMillis []
 
 
-submissionsView : Time.Zone -> LoggedInModel -> Html FrontendMsg
-submissionsView zone model =
+submissionsView : Time.Zone -> Int -> LoggedInModel -> Html FrontendMsg
+submissionsView zone windowWidth model =
     if SeqDict.isEmpty model.submissions then
         Html.p [ Attr.style "color" Style.textFaint ] [ Html.text "No signups yet." ]
 
     else
-        Html.div [ Attr.style "overflow-x" "auto" ]
-            [ Html.table
-                [ Attr.style "border-collapse" "collapse", Attr.style "width" "100%", Attr.style "font-size" "15px" ]
-                [ Html.thead []
-                    [ Html.tr []
-                        (List.map
-                            (\title ->
-                                Html.th
-                                    [ Attr.style "text-align" "left"
-                                    , Attr.style "padding" "8px"
-                                    , Attr.style "border-bottom" ("1px solid " ++ Style.borderStrong)
-                                    , Attr.style "white-space" "nowrap"
-                                    ]
-                                    [ Html.text title ]
-                            )
-                            [ "Submitted", "Name", "Email", "City", "Taking part as" ]
-                        )
+        let
+            pageCount : Int
+            pageCount =
+                (SeqDict.size model.submissions + signupsPerPage - 1) // signupsPerPage
+
+            page : Int
+            page =
+                clamp 0 (pageCount - 1) model.signupsPage
+
+            pageSubmissions : List ( Id SubmissionId, Submission )
+            pageSubmissions =
+                SeqDict.toList model.submissions
+                    |> List.sortBy (\( _, submission ) -> -(Time.posixToMillis submission.submittedAt))
+                    |> List.drop (page * signupsPerPage)
+                    |> List.take signupsPerPage
+        in
+        Html.div []
+            [ if windowWidth < 700 then
+                narrowSubmissionsTable zone model pageSubmissions
+
+              else
+                wideSubmissionsTable zone model pageSubmissions
+            , if pageCount > 1 then
+                Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "flex-wrap" "wrap"
+                    , Attr.style "align-items" "center"
+                    , Attr.style "gap" "12px"
+                    , Attr.style "margin-top" "16px"
                     ]
-                , Html.tbody []
-                    (SeqDict.toList model.submissions
-                        |> List.sortBy (\( _, submission ) -> -(Time.posixToMillis submission.submittedAt))
-                        |> List.concatMap (submissionRows zone model)
-                    )
-                ]
+                    [ if page > 0 then
+                        Style.smallButton (PressedSignupsPage (page - 1)) "Newer"
+
+                      else
+                        Html.text ""
+                    , Html.span [ Attr.style "color" Style.textMuted ]
+                        [ Html.text ("Page " ++ String.fromInt (page + 1) ++ " of " ++ String.fromInt pageCount) ]
+                    , if page < pageCount - 1 then
+                        Style.smallButton (PressedSignupsPage (page + 1)) "Older"
+
+                      else
+                        Html.text ""
+                    ]
+
+              else
+                Html.text ""
             ]
 
 
-submissionRows : Time.Zone -> LoggedInModel -> ( Id SubmissionId, Submission ) -> List (Html FrontendMsg)
-submissionRows zone model ( submissionId, submission ) =
+signupsPerPage : Int
+signupsPerPage =
+    25
+
+
+wideSubmissionsTable : Time.Zone -> LoggedInModel -> List ( Id SubmissionId, Submission ) -> Html FrontendMsg
+wideSubmissionsTable zone model submissions =
+    Html.table
+        [ Attr.style "border-collapse" "collapse"
+        , Attr.style "width" "100%"
+        , Attr.style "table-layout" "fixed"
+        , Attr.style "font-size" "15px"
+        ]
+        [ Html.colgroup []
+            (List.map
+                (\width -> Html.col [ Attr.style "width" width ] [])
+                [ "20%", "20%", "26%", "17%", "17%" ]
+            )
+        , Html.thead []
+            [ Html.tr []
+                (List.map
+                    (\title ->
+                        Html.th
+                            [ Attr.style "text-align" "left"
+                            , Attr.style "vertical-align" "bottom"
+                            , Attr.style "padding" "8px 4px"
+                            , Attr.style "border-bottom" ("1px solid " ++ Style.borderStrong)
+                            , Attr.style "overflow-wrap" "anywhere"
+                            ]
+                            [ Html.text title ]
+                    )
+                    [ "Submitted", "Name", "Email", "City", "Taking part as" ]
+                )
+            ]
+        , Html.tbody [] (List.concatMap (wideSubmissionRows zone model) submissions)
+        ]
+
+
+{-| For phones, where five columns don't fit: one cell per signup, with the details on separate lines.
+-}
+narrowSubmissionsTable : Time.Zone -> LoggedInModel -> List ( Id SubmissionId, Submission ) -> Html FrontendMsg
+narrowSubmissionsTable zone model submissions =
+    Html.table
+        [ Attr.style "border-collapse" "collapse"
+        , Attr.style "width" "100%"
+        , Attr.style "table-layout" "fixed"
+        , Attr.style "font-size" "15px"
+        , Attr.style "border-top" ("1px solid " ++ Style.borderStrong)
+        ]
+        [ Html.tbody [] (List.concatMap (narrowSubmissionRows zone model) submissions) ]
+
+
+narrowSubmissionRows : Time.Zone -> LoggedInModel -> ( Id SubmissionId, Submission ) -> List (Html FrontendMsg)
+narrowSubmissionRows zone model ( submissionId, submission ) =
+    let
+        isExpanded : Bool
+        isExpanded =
+            model.expandedSubmission == Just submissionId
+    in
+    Html.tr
+        [ Html.Events.onClick (PressedSubmission submissionId)
+        , Attr.style "cursor" "pointer"
+        , Attr.style "border-bottom" ("1px solid " ++ Style.border)
+        , Attr.style "background"
+            (if isExpanded then
+                Style.surface
+
+             else
+                "transparent"
+            )
+        ]
+        [ Html.td [ Attr.style "padding" "8px 4px", Attr.style "overflow-wrap" "anywhere" ]
+            [ Html.div [ Attr.style "font-weight" "600" ]
+                [ Html.text (Submission.field "first_name" submission ++ " " ++ Submission.field "last_name" submission) ]
+            , Html.div [] [ Html.text (Submission.field "email" submission) ]
+            , Html.div [ Attr.style "font-size" "14px", Attr.style "color" Style.textMuted ]
+                [ Html.text
+                    (String.join " · "
+                        (List.filter
+                            (\text -> text /= "")
+                            [ Style.dateTime zone submission.submittedAt
+                            , Submission.field "city" submission
+                            , Submission.involvementShort submission
+                            ]
+                        )
+                    )
+                ]
+            ]
+        ]
+        :: (if isExpanded then
+                [ Html.tr [ Attr.style "background" Style.surface ]
+                    [ Html.td [ Attr.style "padding" "8px 4px 20px" ] (submissionDetails model submissionId submission) ]
+                ]
+
+            else
+                []
+           )
+
+
+wideSubmissionRows : Time.Zone -> LoggedInModel -> ( Id SubmissionId, Submission ) -> List (Html FrontendMsg)
+wideSubmissionRows zone model ( submissionId, submission ) =
     let
         isExpanded : Bool
         isExpanded =
@@ -880,7 +1011,7 @@ submissionRows zone model ( submissionId, submission ) =
 
         cell : String -> Html msg
         cell text =
-            Html.td [ Attr.style "padding" "6px 8px", Attr.style "white-space" "nowrap" ] [ Html.text text ]
+            Html.td [ Attr.style "padding" "6px 4px", Attr.style "vertical-align" "top", Attr.style "overflow-wrap" "anywhere" ] [ Html.text text ]
     in
     Html.tr
         [ Html.Events.onClick (PressedSubmission submissionId)
@@ -902,35 +1033,66 @@ submissionRows zone model ( submissionId, submission ) =
         ]
         :: (if isExpanded then
                 [ Html.tr [ Attr.style "background" Style.surface ]
-                    [ Html.td [ Attr.colspan 5, Attr.style "padding" "8px 8px 20px" ]
-                        [ Html.dl
-                            [ Attr.style "display" "grid"
-                            , Attr.style "grid-template-columns" "minmax(140px, 240px) 1fr"
-                            , Attr.style "gap" "8px 16px"
-                            , Attr.style "margin" "0"
-                            ]
-                            (List.concatMap
-                                (\( name, answer ) ->
-                                    [ Html.dt [ Attr.style "color" Style.textFaint ] [ Html.text (Submission.questionLabel name) ]
-                                    , Html.dd [ Attr.style "margin" "0", Attr.style "white-space" "pre-wrap" ] [ Html.text (Submission.answerText name answer) ]
-                                    ]
-                                )
-                                submission.answers
-                            )
-                        , Html.div [ Attr.style "margin-top" "16px", Attr.style "display" "flex", Attr.style "gap" "12px", Attr.style "align-items" "center" ]
-                            (if model.confirmDeleteSubmission == Just submissionId then
-                                [ Html.span [] [ Html.text "Delete this signup for good?" ]
-                                , Style.button (PressedConfirmDeleteSubmission submissionId) "Delete"
-                                , Style.smallButton PressedCancelDeleteSubmission "Cancel"
-                                ]
-
-                             else
-                                [ Style.smallButton (PressedDeleteSubmission submissionId) "Delete signup" ]
-                            )
-                        ]
+                    [ Html.td [ Attr.colspan 5, Attr.style "padding" "8px 4px 20px" ]
+                        (submissionDetails model submissionId submission)
                     ]
                 ]
 
             else
                 []
            )
+
+
+{-| Each answer sits beside its question when there's room, and below it on phones.
+-}
+submissionDetails : LoggedInModel -> Id SubmissionId -> Submission -> List (Html FrontendMsg)
+submissionDetails model submissionId submission =
+    [ Html.dl
+        [ Attr.style "display" "flex"
+        , Attr.style "flex-direction" "column"
+        , Attr.style "gap" "8px"
+        , Attr.style "margin" "0"
+        ]
+        (List.map
+            (\( name, answer ) ->
+                Html.div
+                    [ Attr.style "display" "flex"
+                    , Attr.style "flex-wrap" "wrap"
+                    , Attr.style "column-gap" "16px"
+                    ]
+                    [ Html.dt
+                        [ Attr.style "flex" "1 1 180px"
+                        , Attr.style "max-width" "240px"
+                        , Attr.style "color" Style.textFaint
+                        , Attr.style "overflow-wrap" "anywhere"
+                        ]
+                        [ Html.text (Submission.questionLabel name) ]
+                    , Html.dd
+                        [ Attr.style "flex" "999 1 240px"
+                        , Attr.style "min-width" "0"
+                        , Attr.style "margin" "0"
+                        , Attr.style "white-space" "pre-wrap"
+                        , Attr.style "overflow-wrap" "anywhere"
+                        ]
+                        [ Html.text (Submission.answerText name answer) ]
+                    ]
+            )
+            submission.answers
+        )
+    , Html.div
+        [ Attr.style "margin-top" "16px"
+        , Attr.style "display" "flex"
+        , Attr.style "flex-wrap" "wrap"
+        , Attr.style "gap" "12px"
+        , Attr.style "align-items" "center"
+        ]
+        (if model.confirmDeleteSubmission == Just submissionId then
+            [ Html.span [] [ Html.text "Delete this signup for good?" ]
+            , Style.button (PressedConfirmDeleteSubmission submissionId) "Delete"
+            , Style.smallButton PressedCancelDeleteSubmission "Cancel"
+            ]
+
+         else
+            [ Style.smallButton (PressedDeleteSubmission submissionId) "Delete signup" ]
+        )
+    ]

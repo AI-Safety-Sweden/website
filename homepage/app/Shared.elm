@@ -16,6 +16,7 @@ import Effect exposing (Effect)
 import FatalError exposing (FatalError)
 import Html exposing (Html)
 import Html.Attributes as Attr
+import Json.Decode
 import Pages.Flags
 import Pages.PageUrl exposing (PageUrl)
 import Route exposing (Route)
@@ -50,8 +51,10 @@ type SharedMsg
     = NoOp
 
 
+{-| isAutomated is True in browsers driven by scripts (navigator.webdriver), such as crawlers.
+-}
 type alias Model =
-    {}
+    { isAutomated : Bool }
 
 
 init :
@@ -67,8 +70,18 @@ init :
             , pageUrl : Maybe PageUrl
             }
     -> ( Model, Effect Msg )
-init _ _ =
-    ( {}, Effect.none )
+init flags _ =
+    ( { isAutomated =
+            case flags of
+                Pages.Flags.BrowserFlags json ->
+                    Json.Decode.decodeValue (Json.Decode.field "isAutomated" Json.Decode.bool) json
+                        |> Result.withDefault False
+
+                Pages.Flags.PreRenderFlags ->
+                    False
+      }
+    , Effect.none
+    )
 
 
 update : Msg -> Model -> ( Model, Effect Msg )

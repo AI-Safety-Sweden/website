@@ -8,7 +8,8 @@ const config: ElmPagesInit = {
     await elmLoaded;
   },
   flags: function () {
-    return null;
+    // Headless browsers driven by scripts set this. The signup form doesn't report progress for them.
+    return { isAutomated: navigator.webdriver === true };
   },
 };
 

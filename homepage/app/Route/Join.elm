@@ -98,7 +98,7 @@ data =
 
 
 init : App Data ActionData RouteParams -> Shared.Model -> ( Model, Effect Msg )
-init app _ =
+init app shared =
     ( { city = cityFromUrl app.url
       , involvement = Nothing
       , checked = Dict.empty
@@ -107,7 +107,11 @@ init app _ =
       , filled = Dict.empty
       , mostAnsweredSent = Nothing
       }
-    , Random.generate GotProgressId progressIdGenerator |> Effect.fromCmd
+    , if shared.isAutomated then
+        Effect.none
+
+      else
+        Random.generate GotProgressId progressIdGenerator |> Effect.fromCmd
     )
 
 

@@ -1,6 +1,6 @@
-// Reports how people read the blog: one record per visit to /blog or a post, with how many seconds
-// the page was visible and how far down its content they scrolled (the furthest point, in percent).
-// Records go to the Netlify function /api/blog-view, which forwards them to the Lamdera admin app.
+// Reports how people use the website: one record per page visit, with how many seconds the page was
+// visible and how far down it they scrolled (the furthest point, in percent).
+// Records go to the Netlify function /api/page-view, which forwards them to the Lamdera admin app.
 // A visit is sent when it starts, so it counts even if the later reports are lost, and again each
 // time the page is hidden or left. The backend keeps the largest numbers it gets for each visit.
 
@@ -11,8 +11,6 @@ type Visit = {
   visibleSince: number | null;
   scrollPercent: number;
 };
-
-const blogPath = /^\/blog(\/[A-Za-z0-9-]+)?$/;
 
 function randomId(): string {
   const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -25,9 +23,10 @@ function currentPath(): string {
   return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
 }
 
-// How much of the page's [data-blog-content] element has been on screen, from its top.
+// How much of the page has been on screen, from its top. Pages can mark the part that counts with
+// data-scroll-content (blog posts mark their text, so the footer doesn't count); otherwise it's <main>.
 function scrollPercent(): number {
-  const content = document.querySelector("[data-blog-content]");
+  const content = document.querySelector("[data-scroll-content]") ?? document.querySelector("main");
   if (content === null) {
     return 0;
   }
@@ -39,7 +38,7 @@ function scrollPercent(): number {
   return Math.round(100 * Math.min(1, Math.max(0, seen)));
 }
 
-export function startBlogTracking(): void {
+export function startPageTracking(): void {
   if (navigator.webdriver === true) {
     return;
   }
@@ -58,8 +57,8 @@ export function startBlogTracking(): void {
       seconds: seconds(visit),
       scroll: visit.scrollPercent,
     });
-    if (!navigator.sendBeacon("/api/blog-view", body)) {
-      fetch("/api/blog-view", { method: "POST", body, keepalive: true }).catch(() => {});
+    if (!navigator.sendBeacon("/api/page-view", body)) {
+      fetch("/api/page-view", { method: "POST", body, keepalive: true }).catch(() => {});
     }
   }
 
@@ -77,7 +76,7 @@ export function startBlogTracking(): void {
     if (visit !== null) {
       send(visit);
     }
-    if (blogPath.test(path)) {
+    if (/^\/[A-Za-z0-9\/_.-]{0,199}$/.test(path)) {
       const visit2: Visit = {
         id: randomId(),
         path,

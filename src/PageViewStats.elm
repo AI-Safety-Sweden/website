@@ -1,35 +1,35 @@
-module BlogStats exposing (view)
+module PageViewStats exposing (view)
 
-{-| The admin page's blog section: how often each blog page is opened, how long it stays on screen
+{-| The admin page's page views section: how often each page of the website is opened, how long it stays on screen
 and how far down people scroll.
 -}
 
-import BlogView exposing (BlogView)
 import Dict exposing (Dict)
 import Html exposing (Html)
 import Html.Attributes as Attr
+import PageView exposing (PageView)
 import Style
 import Time
 
 
 type alias PageStats =
     { path : String
-    , views : List BlogView
+    , views : List PageView
     }
 
 
-view : Time.Posix -> List BlogView -> List (Html msg)
-view time blogViews =
-    if List.isEmpty blogViews then
+view : Time.Posix -> List PageView -> List (Html msg)
+view time pageViews =
+    if List.isEmpty pageViews then
         [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
-            [ Html.text "Nobody has opened the blog since this started being tracked." ]
+            [ Html.text "Nobody has visited the website since this started being tracked." ]
         ]
 
     else
         [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
             [ Html.text
-                (String.fromInt (List.length blogViews)
-                    ++ " visits to the blog, by page. Time counts only while the page is on screen. Scroll is how far down the post's text the reader got, where 100% means they saw the end. Medians are used since a few tabs left open would throw off an average."
+                (String.fromInt (List.length pageViews)
+                    ++ " visits to the website, by page. Time counts only while the page is on screen. Scroll is how far down the page the reader got (for blog posts, how far down the post's text), where 100% means they saw the end. Medians are used since a few tabs left open would throw off an average."
                 )
             ]
         , Html.div [ Attr.style "overflow-x" "auto" ]
@@ -61,34 +61,27 @@ view time blogViews =
                             [ "Page", "Views", "Last 30 days", "Median time", "Median scroll", "Scrolled 25%", "50%", "75%", "To the end" ]
                         )
                     ]
-                , Html.tbody [] (List.map (pageRow time) (byPage blogViews))
+                , Html.tbody [] (List.map (pageRow time) (byPage pageViews))
                 ]
             ]
         ]
 
 
-{-| The blog index first, then posts with the most views.
+{-| Most viewed first.
 -}
-byPage : List BlogView -> List PageStats
-byPage blogViews =
+byPage : List PageView -> List PageStats
+byPage pageViews =
     let
-        grouped : Dict String (List BlogView)
+        grouped : Dict String (List PageView)
         grouped =
             List.foldl
-                (\blogView dict -> Dict.update blogView.path (\views -> Just (blogView :: Maybe.withDefault [] views)) dict)
+                (\pageView dict -> Dict.update pageView.path (\views -> Just (pageView :: Maybe.withDefault [] views)) dict)
                 Dict.empty
-                blogViews
+                pageViews
     in
     Dict.toList grouped
         |> List.map (\( path, views ) -> { path = path, views = views })
-        |> List.sortBy
-            (\page ->
-                if page.path == "/blog" then
-                    ( 0, 0 )
-
-                else
-                    ( 1, negate (List.length page.views) )
-            )
+        |> List.sortBy (\page -> negate (List.length page.views))
 
 
 pageRow : Time.Posix -> PageStats -> Html msg
@@ -101,23 +94,23 @@ pageRow time page =
         lastMonth : Int
         lastMonth =
             List.filter
-                (\blogView -> Time.posixToMillis time - Time.posixToMillis blogView.openedAt < 30 * 24 * 60 * 60 * 1000)
+                (\pageView -> Time.posixToMillis time - Time.posixToMillis pageView.openedAt < 30 * 24 * 60 * 60 * 1000)
                 page.views
                 |> List.length
 
         scrolledAtLeast : Int -> String
         scrolledAtLeast percent =
-            percentOf total (List.filter (\blogView -> blogView.scrollPercent >= percent) page.views |> List.length)
+            percentOf total (List.filter (\pageView -> pageView.scrollPercent >= percent) page.views |> List.length)
     in
     Html.tr []
         (Html.td [ Attr.style "padding" "8px 6px", Attr.style "border-bottom" ("1px solid " ++ Style.border), Attr.style "overflow-wrap" "anywhere" ]
             [ Html.a [ Attr.href ("https://aisafetysweden.se" ++ page.path), Attr.target "_blank", Attr.style "color" Style.accent ]
                 [ Html.text
-                    (if page.path == "/blog" then
-                        "Blog (list of posts)"
+                    (if page.path == "/" then
+                        "/ (home)"
 
                      else
-                        String.dropLeft 6 page.path
+                        page.path
                     )
                 ]
             ]

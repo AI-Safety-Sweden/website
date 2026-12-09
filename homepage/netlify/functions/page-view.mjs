@@ -1,16 +1,16 @@
-// Blog pages post here when they're opened, and again when they're hidden or left:
+// Every page posts here when it's opened, and again when it's hidden or left:
 // { "id": "<random id made up by the browser>", "path": "/blog/some-post", "seconds": 42, "scroll": 80 }.
-// seconds is how long the page has been visible and scroll is how far down its content the reader
-// got, in percent. It's forwarded to the Lamdera app, which shows it on the admin page. Nothing
+// seconds is how long the page has been visible and scroll is how far down it the reader got, in
+// percent. It's forwarded to the Lamdera app, which shows it on the admin page. Nothing
 // identifying the reader is sent.
 //
-// Uses the same SIGNUP_FORWARD_URL and SIGNUP_SECRET as join.mjs, posting to /_r/blog-view
+// Uses the same SIGNUP_FORWARD_URL and SIGNUP_SECRET as join.mjs, posting to /_r/page-view
 // next to /_r/signup.
 
 const botUserAgent =
   /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|inspectiontool|python|curl|wget|httpclient|phantomjs|puppeteer|playwright|selenium/i;
 
-const blogPath = /^\/blog(\/[A-Za-z0-9-]{1,100})?$/;
+const validPath = /^\/[A-Za-z0-9\/_.-]{0,199}$/;
 
 // A tab left open for hours would otherwise swamp the reading times.
 const maxSeconds = 2 * 60 * 60;
@@ -38,7 +38,7 @@ export default async (request) => {
     typeof id !== "string" ||
     !/^[A-Za-z0-9]{8,64}$/.test(id) ||
     typeof path !== "string" ||
-    !blogPath.test(path) ||
+    !validPath.test(path) ||
     !Number.isInteger(seconds) ||
     seconds < 0 ||
     !Number.isInteger(scroll) ||
@@ -56,7 +56,7 @@ export default async (request) => {
   }
 
   try {
-    const response = await fetch(new URL("blog-view", signupUrl), {
+    const response = await fetch(new URL("page-view", signupUrl), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -81,4 +81,4 @@ export default async (request) => {
   return new Response(null, { status: 204 });
 };
 
-export const config = { path: "/api/blog-view" };
+export const config = { path: "/api/page-view" };

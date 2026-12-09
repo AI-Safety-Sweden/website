@@ -1,6 +1,6 @@
-module BlogView exposing (BlogView, maxRecords)
+module PageView exposing (PageView, maxRecords)
 
-{-| One visit to the blog or a blog post on the website. The browser makes up a random id when the
+{-| One visit to a page of the website. The browser makes up a random id when the
 page opens and reports how long the page has been visible and how far down its content the reader
 has scrolled. Nothing identifying the reader is stored.
 -}
@@ -8,7 +8,7 @@ has scrolled. Nothing identifying the reader is stored.
 import Time
 
 
-type alias BlogView =
+type alias PageView =
     { path : String
     , openedAt : Time.Posix
     , seconds : Int

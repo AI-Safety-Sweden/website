@@ -12,7 +12,6 @@ module Types exposing
     , ToFrontend(..)
     )
 
-import BlogView exposing (BlogView)
 import Effect.Browser exposing (UrlRequest)
 import Effect.Browser.Navigation exposing (Key)
 import Effect.Lamdera exposing (ClientId, SessionId)
@@ -20,6 +19,7 @@ import EmailAddress exposing (EmailAddress)
 import FormProgress exposing (FormProgress)
 import Id exposing (Id, SubmissionId, UserId)
 import LoginForm exposing (LoginForm)
+import PageView exposing (PageView)
 import Postmark
 import SecretId exposing (SecretId, ServerSecret)
 import SeqDict exposing (SeqDict)
@@ -58,7 +58,7 @@ type alias LoggedInModel =
     , formProgress : List FormProgress
     , hoveredProgressBar : Maybe Int
     , signupsPage : Int
-    , blogViews : List BlogView
+    , pageViews : List PageView
     }
 
 
@@ -68,7 +68,7 @@ type alias AdminData =
     , submissions : SeqDict (Id SubmissionId) Submission
     , notifyOnSignup : Bool
     , formProgress : List FormProgress
-    , blogViews : List BlogView
+    , pageViews : List PageView
     }
 
 
@@ -80,7 +80,7 @@ type alias BackendModel =
     , submissions : SeqDict (Id SubmissionId) Submission
     , signupNotifications : SeqDict (Id UserId) SignupNotifications
     , formProgress : SeqDict String FormProgress
-    , blogViews : SeqDict String BlogView
+    , pageViews : SeqDict String PageView
     , secretCounter : Int
     , serverSecret : SecretId ServerSecret
     }

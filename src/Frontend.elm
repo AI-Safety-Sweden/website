@@ -1,5 +1,6 @@
 module Frontend exposing (app, app_)
 
+import BlogStats
 import Browser exposing (UrlRequest(..))
 import Browser.Navigation
 import Dict exposing (Dict)
@@ -273,6 +274,7 @@ loggedInPage data =
         , formProgress = data.formProgress
         , hoveredProgressBar = Nothing
         , signupsPage = 0
+        , blogViews = data.blogViews
         }
 
 
@@ -400,6 +402,7 @@ loggedInView zone time windowWidth model =
             , submissionsView zone windowWidth model
             ]
         , section "Signup form progress" (formProgressView model)
+        , section "Blog" (BlogStats.view time model.blogViews)
         , section "Users"
             [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
                 [ Html.text "Only these people can log in. Click a cell to edit it." ]

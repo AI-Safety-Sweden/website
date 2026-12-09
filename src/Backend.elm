@@ -89,6 +89,7 @@ init =
       , submissions = SeqDict.empty
       , signupNotifications = SeqDict.empty
       , formProgress = SeqDict.empty
+      , blogViews = SeqDict.empty
       , secretCounter = 0
       , serverSecret = SecretId.fromString Env.secretKey
       }
@@ -368,6 +369,7 @@ adminData userId model =
     , submissions = model.submissions
     , notifyOnSignup = SeqDict.member userId model.signupNotifications
     , formProgress = SeqDict.values model.formProgress
+    , blogViews = SeqDict.values model.blogViews
     }
 
 

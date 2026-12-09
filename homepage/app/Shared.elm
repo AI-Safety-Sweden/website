@@ -257,6 +257,7 @@ navLinks : List ( String, String )
 navLinks =
     [ ( "/#contact", "Contact" )
     , ( "/#team", "About Us" )
+    , ( "/blog", "Blog" )
     ]
 
 

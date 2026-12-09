@@ -1,4 +1,4 @@
-import { startBlogTracking } from "./blog-tracking";
+import { startPageTracking } from "./page-tracking";
 
 type ElmPagesInit = {
   load: (elmLoaded: Promise<unknown>) => Promise<void>;
@@ -8,7 +8,7 @@ type ElmPagesInit = {
 const config: ElmPagesInit = {
   load: async function (elmLoaded) {
     await elmLoaded;
-    startBlogTracking();
+    startPageTracking();
   },
   flags: function () {
     // Headless browsers driven by scripts set this. The signup form doesn't report progress for them.

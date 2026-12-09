@@ -1,6 +1,5 @@
 module Frontend exposing (app, app_)
 
-import BlogStats
 import Browser exposing (UrlRequest(..))
 import Browser.Navigation
 import Dict exposing (Dict)
@@ -22,6 +21,7 @@ import Id exposing (Id, SubmissionId)
 import Json.Encode
 import Lamdera as LamderaCore
 import LoginForm
+import PageViewStats
 import SeqDict
 import Style
 import Submission exposing (Submission)
@@ -274,7 +274,7 @@ loggedInPage data =
         , formProgress = data.formProgress
         , hoveredProgressBar = Nothing
         , signupsPage = 0
-        , blogViews = data.blogViews
+        , pageViews = data.pageViews
         }
 
 
@@ -402,7 +402,7 @@ loggedInView zone time windowWidth model =
             , submissionsView zone windowWidth model
             ]
         , section "Signup form progress" (formProgressView model)
-        , section "Blog" (BlogStats.view time model.blogViews)
+        , section "Page views" (PageViewStats.view time model.pageViews)
         , section "Users"
             [ Html.p [ Attr.style "margin-top" "0", Attr.style "color" Style.textMuted ]
                 [ Html.text "Only these people can log in. Click a cell to edit it." ]

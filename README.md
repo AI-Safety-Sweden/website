@@ -18,7 +18,7 @@ npm run build    # static site in dist/
 - `app/Route/Join.elm`: the signup form, which posts to `netlify/functions/join.mjs`.
 - `app/Shared.elm`: the layout shared by every page (header nav and footer).
 - `app/Route/Blog.elm` and `app/Route/Blog/Slug_.elm`: the blog. Each post is a markdown file in `content/blog/`, named by its URL slug, with `title`, `date` (quoted, `"YYYY-MM-DD"`) and `description` front matter.
-- `blog-tracking.ts`: reports each blog visit (time on screen, how far down it was scrolled) to `netlify/functions/blog-view.mjs`, which forwards it to the admin site's `/_r/blog-view`. The admin page's Blog section shows the totals.
+- `page-tracking.ts`: reports each page visit (time on screen, how far down it was scrolled) to `netlify/functions/page-view.mjs`, which forwards it to the admin site's `/_r/page-view`. The admin page's "Page views" section shows the totals.
 - `app/Site.elm`: site-wide config such as the canonical URL.
 - `elm-pages.config.mjs`: head tags (Google Fonts and the stylesheet).
 

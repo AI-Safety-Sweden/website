@@ -3,7 +3,6 @@ module RPC exposing (lamdera_handleEndpoints)
 {-| HTTP endpoints, reached at `/_r/<endpoint>`. Lamdera calls `lamdera_handleEndpoints` for them.
 -}
 
-import BlogView
 import Env
 import FormProgress exposing (FormProgress)
 import Id
@@ -11,6 +10,7 @@ import Iso8601
 import Json.Decode
 import Json.Encode
 import LamderaRPC exposing (HttpBody(..), HttpRequest, RPCResult(..))
+import PageView
 import SeqDict
 import Submission
 import Task
@@ -27,8 +27,8 @@ lamdera_handleEndpoints _ request model =
         "form-progress" ->
             formProgress request model
 
-        "blog-view" ->
-            blogView request model
+        "page-view" ->
+            pageView request model
 
         _ ->
             ( ResultRaw 404 "Not Found" [] (BodyString "Unknown endpoint"), model, Cmd.none )
@@ -187,61 +187,50 @@ isValidProgressId id =
     String.length id >= 8 && String.length id <= 64 && String.all Char.isAlphaNum id
 
 
-{-| The website's blog pages post here (through a Netlify function) when they open, and again when
+{-| Every page of the website posts here (through a Netlify function) when it opens, and again when
 they're hidden or left, with how long the page has been visible and how far down it was scrolled.
 -}
-blogView : HttpRequest -> BackendModel -> ( RPCResult, BackendModel, Cmd BackendMsg )
-blogView request model =
+pageView : HttpRequest -> BackendModel -> ( RPCResult, BackendModel, Cmd BackendMsg )
+pageView request model =
     case request.body of
         BodyJson json ->
-            case Json.Decode.decodeValue decodeBlogView json of
+            case Json.Decode.decodeValue decodePageView json of
                 Ok { secret, id, path, seconds, scrollPercent, at } ->
                     if secret /= Env.signupSecret then
                         ( ResultRaw 401 "Unauthorized" [] (BodyString "Wrong secret"), model, Cmd.none )
 
-                    else if
-                        not (isValidProgressId id)
-                            || not (String.startsWith "/blog" path)
-                            || String.length path
-                            > 120
-                            || seconds
-                            < 0
-                            || scrollPercent
-                            < 0
-                            || scrollPercent
-                            > 100
-                    then
-                        ( ResultRaw 400 "Bad Request" [] (BodyString "Invalid blog view"), model, Cmd.none )
+                    else if not (isValidPageView id path seconds scrollPercent) then
+                        ( ResultRaw 400 "Bad Request" [] (BodyString "Invalid page view"), model, Cmd.none )
 
                     else
-                        case SeqDict.get id model.blogViews of
+                        case SeqDict.get id model.pageViews of
                             Just visit ->
                                 ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool True ) ])
                                 , { model
-                                    | blogViews =
+                                    | pageViews =
                                         SeqDict.insert
                                             id
                                             { visit
                                                 | seconds = max seconds visit.seconds
                                                 , scrollPercent = max scrollPercent visit.scrollPercent
                                             }
-                                            model.blogViews
+                                            model.pageViews
                                   }
                                 , Cmd.none
                                 )
 
                             Nothing ->
-                                if SeqDict.size model.blogViews >= BlogView.maxRecords then
+                                if SeqDict.size model.pageViews >= PageView.maxRecords then
                                     ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool False ) ]), model, Cmd.none )
 
                                 else
                                     ( ResultJson (Json.Encode.object [ ( "ok", Json.Encode.bool True ) ])
                                     , { model
-                                        | blogViews =
+                                        | pageViews =
                                             SeqDict.insert
                                                 id
                                                 { path = path, openedAt = at, seconds = seconds, scrollPercent = scrollPercent }
-                                                model.blogViews
+                                                model.pageViews
                                       }
                                     , Cmd.none
                                     )
@@ -253,8 +242,8 @@ blogView request model =
             ( ResultRaw 400 "Bad Request" [] (BodyString "Expected a JSON body"), model, Cmd.none )
 
 
-decodeBlogView : Json.Decode.Decoder { secret : String, id : String, path : String, seconds : Int, scrollPercent : Int, at : Time.Posix }
-decodeBlogView =
+decodePageView : Json.Decode.Decoder { secret : String, id : String, path : String, seconds : Int, scrollPercent : Int, at : Time.Posix }
+decodePageView =
     Json.Decode.map6
         (\secret id path seconds scrollPercent at ->
             { secret = secret, id = id, path = path, seconds = seconds, scrollPercent = scrollPercent, at = at }
@@ -265,3 +254,13 @@ decodeBlogView =
         (Json.Decode.field "seconds" Json.Decode.int)
         (Json.Decode.field "scroll" Json.Decode.int)
         (Json.Decode.field "at" Iso8601.decoder)
+
+
+isValidPageView : String -> String -> Int -> Int -> Bool
+isValidPageView id path seconds scrollPercent =
+    isValidProgressId id
+        && String.startsWith "/" path
+        && (String.length path <= 200)
+        && (seconds >= 0)
+        && (scrollPercent >= 0)
+        && (scrollPercent <= 100)

@@ -103,7 +103,7 @@ view app _ =
                 ++ [ Attr.style "padding-block" "clamp(40px, 9vw, 96px)" ]
             )
             [ Html.article
-                [ Attr.attribute "data-blog-content" ""
+                [ Attr.attribute "data-scroll-content" ""
                 , Attr.style "max-width" "720px"
                 , Attr.style "margin" "0 auto"
                 ]

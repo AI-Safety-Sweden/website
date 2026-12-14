@@ -7,6 +7,8 @@
 // Uses the same SIGNUP_FORWARD_URL and SIGNUP_SECRET as join.mjs, posting to /_r/page-view
 // next to /_r/signup.
 
+import { isStaging } from "../staging.mjs";
+
 const botUserAgent =
   /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|inspectiontool|python|curl|wget|httpclient|phantomjs|puppeteer|playwright|selenium/i;
 
@@ -46,6 +48,10 @@ export default async (request) => {
     scroll > 100
   ) {
     return new Response(null, { status: 400 });
+  }
+
+  if (isStaging()) {
+    return new Response(null, { status: 204 });
   }
 
   const signupUrl = Netlify.env.get("SIGNUP_FORWARD_URL");

@@ -1,5 +1,9 @@
 # The homepage is the elm-pages site in homepage/. The repo root is the Lamdera admin app.
 [build]
   base = "homepage"
-  command = "npm run build"
+  command = "npm run build && node scripts/after-build.mjs"
   publish = "dist"
+
+# The staging site is a second Netlify site from this repo whose production branch is `staging`.
+# It sets the environment variable STAGING=true, which stops the functions forwarding to the
+# Lamdera app (netlify/staging.mjs) and marks every page noindex (scripts/after-build.mjs).

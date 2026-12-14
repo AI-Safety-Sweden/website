@@ -6,6 +6,8 @@
 // Uses the same SIGNUP_FORWARD_URL and SIGNUP_SECRET as join.mjs, posting to /_r/form-progress
 // next to /_r/signup.
 
+import { isStaging } from "../staging.mjs";
+
 // Search engine crawlers and headless browsers run the form's JavaScript too. They say what they
 // are in their user agent, so their visits are dropped instead of counting as "only opened it".
 const botUserAgent =
@@ -31,6 +33,10 @@ export default async (request) => {
   const { id, answered } = body ?? {};
   if (typeof id !== "string" || !/^[A-Za-z0-9]{8,64}$/.test(id) || !Number.isInteger(answered) || answered < 0 || answered > 100) {
     return new Response(null, { status: 400 });
+  }
+
+  if (isStaging()) {
+    return new Response(null, { status: 204 });
   }
 
   const signupUrl = Netlify.env.get("SIGNUP_FORWARD_URL");

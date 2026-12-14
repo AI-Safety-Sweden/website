@@ -12,6 +12,8 @@
 // "progressId" is the random id the form used for /api/form-progress, so the admin page can count
 // that visit as finished. It's left out if the browser didn't run the form's JavaScript.
 
+import { isStaging } from "../staging.mjs";
+
 const multipleChoice = new Set(["areas", "initiatives", "contrib_types"]);
 
 const redirect = (location) => new Response(null, { status: 303, headers: { location } });
@@ -61,6 +63,11 @@ export default async (request) => {
   }
 
   const progressId = form.get("progress_id");
+
+  if (isStaging()) {
+    console.log("STAGING: not forwarding signup", JSON.stringify(answers));
+    return redirect("/join/thanks");
+  }
 
   const url = Netlify.env.get("SIGNUP_FORWARD_URL");
   const secret = Netlify.env.get("SIGNUP_SECRET");

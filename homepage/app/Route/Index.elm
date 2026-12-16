@@ -556,11 +556,6 @@ teamMembers =
       , profile = Just (LinkedIn "https://www.linkedin.com/in/naureen/")
       , photo = Just "/team/naureen.jpg"
       }
-    , { name = "Simon Holm"
-      , role = "AI safety fieldbuilder"
-      , profile = Just (LinkedIn "https://www.linkedin.com/in/simonholm97/")
-      , photo = Just "/team/simon.jpg"
-      }
     , { name = "Riccardo Conte"
       , role = "PhD student in AI runtime security assurance"
       , profile = Just (LinkedIn "https://www.linkedin.com/in/riccardoconte-aisafety/")

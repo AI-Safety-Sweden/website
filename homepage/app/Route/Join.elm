@@ -466,7 +466,6 @@ optionalDivider =
     Html.p
         [ Attr.style "margin" "0"
         , Attr.style "padding" "24px 0"
-        , Attr.style "border-top" ("2px solid " ++ Style.accent)
         , Attr.style "border-bottom" ("2px solid " ++ Style.accent)
         , Attr.style "font-size" "18px"
         , Attr.style "line-height" "1.6"

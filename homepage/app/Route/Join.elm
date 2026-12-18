@@ -425,7 +425,14 @@ optionalQuestions model =
     [ optionalDivider
     , formSection "Your background"
         ""
-        (List.map (questionView model.checked) background)
+        (List.map (questionView model.checked) background
+            ++ (if Dict.member "career" model.filled then
+                    [ questionView model.checked institution ]
+
+                else
+                    []
+               )
+        )
     , formSection "Your interests"
         ""
         (List.map (questionView model.checked) interests ++ [ involvementView ])
@@ -547,13 +554,17 @@ background =
                 , { value = "senior", label = "Senior researcher, professor or professional" }
                 ]
       }
-    , { name = "institution"
-      , label = "Which institution, company or lab do you study or work at?"
-      , help = "If you aren't affiliated with any institution or company and aren't a freelancer, write \"Independent\"."
-      , required = Optional
-      , kind = ShortText
-      }
     ]
+
+
+institution : Question
+institution =
+    { name = "institution"
+    , label = "Which institution, company or lab do you study or work at?"
+    , help = "If you aren't affiliated with any institution or company and aren't a freelancer, write \"Independent\"."
+    , required = Optional
+    , kind = ShortText
+    }
 
 
 interests : List Question

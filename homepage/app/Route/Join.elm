@@ -383,7 +383,7 @@ page model =
                 , Attr.style "color" Style.textMuted
                 ]
                 [ Html.p [ Attr.style "margin" "0" ]
-                    [ Html.text "AI Safety Sweden is a community of researchers, professionals and students in Sweden who are interested in, or already working on, AI safety, interpretability, evaluation, alignment and AI governance. The community organizes seminars, events, mentorship programmes, and teaching and outreach activities." ]
+                    [ Html.text "Thanks for your interest! We are primarily looking for people who want to help with outreach, organizing meetups, activism, and research. Maybe you have something to offer? Let us know on the form or on Discord." ]
                 , Html.p [ Attr.style "margin" "0" ]
                     [ Html.text "An email will be sent to you with a link to our Discord once we get your form." ]
                 ]
@@ -522,7 +522,7 @@ optionalDivider =
         , Attr.style "line-height" "1.6"
         , Attr.style "color" Style.textStrong
         ]
-        [ Html.text "The rest of the questions are optional, but the more you answer, the better we can help you find a way to support our mission." ]
+        [ Html.text "The rest of the questions are optional, but the more you answer, the better we can help you find a way to contribute." ]
 
 
 background : List Question

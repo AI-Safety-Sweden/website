@@ -394,9 +394,6 @@ page model =
                 , Html.Events.on "change" (Json.Decode.map FormChanged decodeFormChange)
                 , Html.Events.on "input" (Json.Decode.map2 TypedInForm (Json.Decode.at [ "target", "name" ] Json.Decode.string) (Json.Decode.at [ "target", "value" ] Json.Decode.string))
                 , Attr.style "margin-top" "48px"
-                , Attr.style "display" "flex"
-                , Attr.style "flex-direction" "column"
-                , Attr.style "gap" "48px"
                 ]
                 (List.concat
                     [ [ formSection "About you"
@@ -404,10 +401,13 @@ page model =
                             (List.map (questionView model.checked) aboutYou ++ [ cityView model.city ])
                       ]
                     , if model.showOptional then
-                        optionalQuestions model
-                            ++ [ consentView
-                               , submitButton model.submitting
-                               ]
+                        List.map
+                            spacedFormPart
+                            (optionalQuestions model
+                                ++ [ consentView
+                                   , submitButton model.submitting
+                                   ]
+                            )
 
                       else
                         []
@@ -418,6 +418,14 @@ page model =
                 )
             ]
         ]
+
+
+{-| The form is a plain block rather than a flex column with a gap, because iOS Safari left about
+150px of extra space above the consent box with the gap.
+-}
+spacedFormPart : Html msg -> Html msg
+spacedFormPart part =
+    Html.div [ Attr.style "margin-top" "48px" ] [ part ]
 
 
 optionalQuestions : Model -> List (Html Msg)
@@ -1003,7 +1011,6 @@ submitButton submitting =
     Html.button
         [ Attr.type_ "submit"
         , Attr.disabled submitting
-        , Attr.style "align-self" "flex-start"
         , Attr.style "padding" "18px 32px"
         , Attr.style "border" "none"
         , Attr.style "border-radius" "16px"

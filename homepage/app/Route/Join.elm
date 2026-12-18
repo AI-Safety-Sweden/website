@@ -405,13 +405,14 @@ page model =
                       ]
                     , if model.showOptional then
                         optionalQuestions model
+                            ++ [ consentView
+                               , submitButton model.submitting
+                               ]
 
                       else
                         []
                     , [ honeypot
                       , Html.input [ Attr.type_ "hidden", Attr.name "progress_id", Attr.value model.progressId ] []
-                      , consentView
-                      , submitButton model.submitting
                       ]
                     ]
                 )

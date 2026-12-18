@@ -383,7 +383,7 @@ page model =
                 , Attr.style "color" Style.textMuted
                 ]
                 [ Html.p [ Attr.style "margin" "0" ]
-                    [ Html.text "Thanks for your interest! We are looking for people who want to help with outreach, fellowships, organizing meetups, activism, and research for AI Safety. Maybe there's something else that interests you? Let us know on the form or on Discord." ]
+                    [ Html.text "Thanks for your interest! We are looking for people who want to help with outreach, fellowships, organizing meetups, activism, and research for AI safety. Maybe there's something else that interests you? Let us know on the form or on Discord." ]
                 , Html.p [ Attr.style "margin" "0" ]
                     [ Html.text "An email will be sent to you with a link to our Discord once we get your form." ]
                 ]
@@ -617,7 +617,7 @@ interests =
 cityView : String -> Html Msg
 cityView city =
     textQuestion
-        { name = "city", label = "City you currently live in (and country if you are outside Sweden)", help = "", required = Optional, kind = ShortText }
+        { name = "city", label = "City you currently live in (and country if you are outside Sweden)", help = "", required = Required, kind = ShortText }
         (Html.input
             (Attr.type_ "text"
                 :: Attr.id "city"
@@ -641,12 +641,12 @@ involvementChoices =
       )
     , ( Organizer
       , { value = "organizer"
-        , label = "As an organizing member: I want to contribute regularly to one or more working groups."
+        , label = "As an organizing member: I want to help organize AI Safety Sweden on a regular basis."
         }
       )
     , ( OccasionalContributor
       , { value = "occasional"
-        , label = "As an occasional contributor: I'd like to propose or support individual activities (e.g. mentoring, or proposing a seminar or event) without being involved in the working groups on an ongoing basis."
+        , label = "As an occasional contributor: I'd like to propose or support individual activities (e.g. mentoring, or proposing a seminar or event) without helping organize on an ongoing basis."
         }
       )
     ]
@@ -704,7 +704,7 @@ occasionalQuestions =
 
 organizerIntro : String
 organizerIntro =
-    "We are in the process of building AI Safety Sweden and we are actively looking for people who can help us on that journey.\n\nWe would love to set up different working groups that would work on things such as:\n• Running a fellowship, course or mentorship programme\n• Registering as a formal association and applying for grants\n• Presenting ourselves on social media\n• Finding, onboarding and taking care of new community members\n• Maintaining and developing our website\n• Organizing community events\n• Running research seminars or public-facing lectures\n• …and more.\n\nRight now, we are just a few volunteer organizers and so we haven't set any of these working groups up. Therefore, we would love to hear your opinion on what you'd like to contribute with."
+    "We are in the process of building AI Safety Sweden and we are actively looking for people who can help us on that journey.\n\nWe would love to set up different working groups that would work on things such as:\n• Running a fellowship, course or mentorship programme\n• Registering as a formal association and applying for grants\n• Presenting ourselves on social media\n• Finding, onboarding and taking care of new community members\n• Maintaining and developing our website\n• Organizing community events\n• Running research seminars or public-facing lectures\n• …and more.\n\nRight now, we are just a few volunteer organizers and so we haven't set any of these working groups up. Therefore, we would love to hear your opinion on what you'd like to contribute."
 
 
 organizerQuestions : List Question

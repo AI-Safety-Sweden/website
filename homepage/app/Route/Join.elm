@@ -28,6 +28,8 @@ import View exposing (View)
 
 type alias Model =
     { city : String
+    , requiredAnswers : Dict String String
+    , showOptional : Bool
     , involvement : Maybe Involvement
     , checked : Dict String (Set String)
     , submitting : Bool
@@ -45,6 +47,7 @@ type Involvement
 
 type Msg
     = TypedCity String
+    | TypedInForm String String
     | SelectedInvolvement Involvement
     | ToggledCheckbox String String Bool
     | TypedOther String String
@@ -100,6 +103,8 @@ data =
 init : App Data ActionData RouteParams -> Shared.Model -> ( Model, Effect Msg )
 init app shared =
     ( { city = cityFromUrl app.url
+      , requiredAnswers = Dict.empty
+      , showOptional = False
       , involvement = Nothing
       , checked = Dict.empty
       , submitting = False
@@ -142,7 +147,14 @@ update : App Data ActionData RouteParams -> Shared.Model -> Msg -> Model -> ( Mo
 update _ _ msg model =
     case msg of
         TypedCity city ->
-            ( { model | city = city }, Effect.none )
+            ( revealOptional { model | city = city }, Effect.none )
+
+        TypedInForm name value ->
+            if List.member name requiredNames then
+                ( revealOptional { model | requiredAnswers = Dict.insert name value model.requiredAnswers }, Effect.none )
+
+            else
+                ( model, Effect.none )
 
         SelectedInvolvement involvement ->
             ( { model | involvement = Just involvement }, Effect.none )
@@ -188,6 +200,33 @@ update _ _ msg model =
 
         SentProgress _ ->
             ( model, Effect.none )
+
+
+requiredNames : List String
+requiredNames =
+    List.map .name aboutYou
+
+
+{-| The optional questions appear once every required question has an answer, and stay even if one
+is cleared again, so that nothing already written in them disappears.
+-}
+revealOptional : Model -> Model
+revealOptional model =
+    let
+        answer : String -> String
+        answer name =
+            String.trim (Maybe.withDefault "" (Dict.get name model.requiredAnswers))
+
+        allAnswered : Bool
+        allAnswered =
+            List.all (\text -> text /= "") (String.trim model.city :: List.map answer requiredNames)
+                && String.contains "@" (answer "email")
+    in
+    if allAnswered then
+        { model | showOptional = True }
+
+    else
+        model
 
 
 {-| Tells the backend how many questions have an answer, when that's more than it was told before.
@@ -353,6 +392,7 @@ page model =
                 , Attr.action "/api/join"
                 , Html.Events.on "submit" (Json.Decode.succeed SubmittedForm)
                 , Html.Events.on "change" (Json.Decode.map FormChanged decodeFormChange)
+                , Html.Events.on "input" (Json.Decode.map2 TypedInForm (Json.Decode.at [ "target", "name" ] Json.Decode.string) (Json.Decode.at [ "target", "value" ] Json.Decode.string))
                 , Attr.style "margin-top" "48px"
                 , Attr.style "display" "flex"
                 , Attr.style "flex-direction" "column"
@@ -362,32 +402,12 @@ page model =
                     [ [ formSection "About you"
                             ""
                             (List.map (questionView model.checked) aboutYou ++ [ cityView model.city ])
-                      , optionalDivider
-                      , formSection "Your background"
-                            ""
-                            (List.map (questionView model.checked) background)
-                      , formSection "Your interests"
-                            ""
-                            (List.map (questionView model.checked) interests ++ [ involvementView ])
                       ]
-                    , case model.involvement of
-                        Just OccasionalContributor ->
-                            [ formSection "Occasional contributors"
-                                occasionalIntro
-                                (List.map (questionView model.checked) occasionalQuestions)
-                            ]
+                    , if model.showOptional then
+                        optionalQuestions model
 
-                        Just Organizer ->
-                            [ formSection "Organizers"
-                                organizerIntro
-                                (List.map (questionView model.checked) organizerQuestions)
-                            ]
-
-                        Just Participant ->
-                            []
-
-                        Nothing ->
-                            []
+                      else
+                        []
                     , [ honeypot
                       , Html.input [ Attr.type_ "hidden", Attr.name "progress_id", Attr.value model.progressId ] []
                       , consentView
@@ -397,6 +417,37 @@ page model =
                 )
             ]
         ]
+
+
+optionalQuestions : Model -> List (Html Msg)
+optionalQuestions model =
+    [ optionalDivider
+    , formSection "Your background"
+        ""
+        (List.map (questionView model.checked) background)
+    , formSection "Your interests"
+        ""
+        (List.map (questionView model.checked) interests ++ [ involvementView ])
+    ]
+        ++ (case model.involvement of
+                Just OccasionalContributor ->
+                    [ formSection "Occasional contributors"
+                        occasionalIntro
+                        (List.map (questionView model.checked) occasionalQuestions)
+                    ]
+
+                Just Organizer ->
+                    [ formSection "Organizers"
+                        organizerIntro
+                        (List.map (questionView model.checked) organizerQuestions)
+                    ]
+
+                Just Participant ->
+                    []
+
+                Nothing ->
+                    []
+           )
 
 
 formSection : String -> String -> List (Html msg) -> Html msg

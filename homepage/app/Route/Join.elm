@@ -383,7 +383,7 @@ page model =
                 , Attr.style "color" Style.textMuted
                 ]
                 [ Html.p [ Attr.style "margin" "0" ]
-                    [ Html.text "Thanks for your interest! We are primarily looking for people who want to help with outreach, organizing meetups, activism, and research. Maybe you have something to offer? Let us know on the form or on Discord." ]
+                    [ Html.text "Thanks for your interest! We are looking for people who want to help with outreach, fellowships, organizing meetups, activism, and research for AI Safety. Maybe there's something else that interests you? Let us know on the form or on Discord." ]
                 , Html.p [ Attr.style "margin" "0" ]
                     [ Html.text "An email will be sent to you with a link to our Discord once we get your form." ]
                 ]

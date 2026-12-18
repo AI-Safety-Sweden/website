@@ -361,10 +361,11 @@ page model =
                 (List.concat
                     [ [ formSection "About you"
                             ""
-                            (List.map (questionView model.checked) aboutYou
-                                ++ cityView model.city
-                                :: List.map (questionView model.checked) aboutYou2
-                            )
+                            (List.map (questionView model.checked) aboutYou ++ [ cityView model.city ])
+                      , optionalDivider
+                      , formSection "Your background"
+                            ""
+                            (List.map (questionView model.checked) background)
                       , formSection "Your interests"
                             ""
                             (List.map (questionView model.checked) interests ++ [ involvementView ])
@@ -457,21 +458,35 @@ aboutYou =
     [ { name = "first_name", label = "First name", help = "", required = Required, kind = ShortText }
     , { name = "last_name", label = "Last name", help = "", required = Required, kind = ShortText }
     , { name = "email", label = "Email address", help = "", required = Required, kind = Email }
-    , { name = "profile"
+    ]
+
+
+optionalDivider : Html msg
+optionalDivider =
+    Html.p
+        [ Attr.style "margin" "0"
+        , Attr.style "padding" "24px 0"
+        , Attr.style "border-top" ("2px solid " ++ Style.accent)
+        , Attr.style "border-bottom" ("2px solid " ++ Style.accent)
+        , Attr.style "font-size" "18px"
+        , Attr.style "line-height" "1.6"
+        , Attr.style "color" Style.textStrong
+        ]
+        [ Html.text "The rest of the questions are optional, but the more you answer, the better we can help you find a way to support our mission." ]
+
+
+background : List Question
+background =
+    [ { name = "profile"
       , label = "Website or professional profile"
       , help = "LinkedIn, GitHub, personal website, academic profile, etc. You can add several links separated by commas."
       , required = Optional
       , kind = ShortText
       }
-    ]
-
-
-aboutYou2 : List Question
-aboutYou2 =
-    [ { name = "career"
+    , { name = "career"
       , label = "What stage of your career are you at?"
       , help = ""
-      , required = Required
+      , required = Optional
       , kind =
             SingleChoice
                 [ { value = "student", label = "Bachelor's or master's student" }
@@ -484,7 +499,7 @@ aboutYou2 =
     , { name = "institution"
       , label = "Which institution, company or lab do you study or work at?"
       , help = "If you aren't affiliated with any institution or company and aren't a freelancer, write \"Independent\"."
-      , required = Required
+      , required = Optional
       , kind = ShortText
       }
     ]
@@ -495,7 +510,7 @@ interests =
     [ { name = "areas"
       , label = "Which areas interest you most?"
       , help = "You can select more than one."
-      , required = Required
+      , required = Optional
       , kind =
             MultipleChoiceWithOther
                 [ { value = "interp", label = "Interpretability (mechanistic interpretability, representation analysis, etc.)" }
@@ -511,7 +526,7 @@ interests =
     , { name = "why"
       , label = "Why are you interested in joining the community?"
       , help = "Tell us what motivates you to become part of the community."
-      , required = Required
+      , required = Optional
       , kind = LongText
       }
     , { name = "goals"
@@ -523,7 +538,7 @@ interests =
     , { name = "initiatives"
       , label = "Which community activities interest you most?"
       , help = ""
-      , required = Required
+      , required = Optional
       , kind =
             MultipleChoiceWithOther
                 [ { value = "meetup", label = "Informal in-person meetups" }
@@ -540,7 +555,7 @@ interests =
 cityView : String -> Html Msg
 cityView city =
     textQuestion
-        { name = "city", label = "City you currently live in (and country if you are outside Sweden)", help = "", required = Required, kind = ShortText }
+        { name = "city", label = "City you currently live in (and country if you are outside Sweden)", help = "", required = Optional, kind = ShortText }
         (Html.input
             (Attr.type_ "text"
                 :: Attr.id "city"
@@ -578,7 +593,7 @@ involvementChoices =
 involvementView : Html Msg
 involvementView =
     Html.fieldset fieldsetStyle
-        (questionLegend "How would you like to take part in the community?" Required
+        (questionLegend "How would you like to take part in the community?"
             :: helpText "If you choose \"organizing member\" we'll ask what you'd like to help out with. If you choose \"occasional contributor\" we'll ask about the activities you'd like to contribute to."
             :: List.map
                 (\( involvement, choice ) ->
@@ -586,7 +601,6 @@ involvementView =
                         [ Attr.type_ "radio"
                         , Attr.name "involvement"
                         , Attr.value choice.value
-                        , Attr.required True
                         , Html.Events.onCheck (\_ -> SelectedInvolvement involvement)
                         ]
                         choice.label
@@ -605,7 +619,7 @@ occasionalQuestions =
     [ { name = "contrib_types"
       , label = "What kinds of activities would you like to contribute to?"
       , help = "You can select more than one."
-      , required = Required
+      , required = Optional
       , kind =
             MultipleChoiceWithOther
                 [ { value = "research_seminar", label = "Giving a research seminar about my own work" }
@@ -636,7 +650,7 @@ organizerQuestions =
     [ { name = "help_with"
       , label = "What would you like to help out with for AI Safety Sweden?"
       , help = ""
-      , required = Required
+      , required = Optional
       , kind = LongText
       }
     , { name = "group_capacity"
@@ -648,7 +662,7 @@ organizerQuestions =
     , { name = "hours_range"
       , label = "How many hours a month would you like to give to AI Safety Sweden?"
       , help = ""
-      , required = Required
+      , required = Optional
       , kind =
             SingleChoice
                 [ { value = "h0", label = "Less than 2 hours" }
@@ -728,7 +742,7 @@ questionView checked question =
 
         SingleChoice choices ->
             Html.fieldset fieldsetStyle
-                (questionLegend question.label question.required
+                (questionLegend question.label
                     :: helpText question.help
                     :: List.map
                         (\choice ->
@@ -761,7 +775,7 @@ questionView checked question =
                     ]
             in
             Html.fieldset fieldsetStyle
-                (questionLegend question.label question.required
+                (questionLegend question.label
                     :: helpText question.help
                     :: List.map (\choice -> choiceRow (checkbox choice.value) choice.label) choices
                     ++ [ Html.div
@@ -794,37 +808,29 @@ textQuestion question input =
         , Attr.style "flex-direction" "column"
         , Attr.style "gap" "8px"
         ]
-        [ Html.label [ Attr.for question.name ] [ questionTitle question.label question.required ]
+        [ Html.label [ Attr.for question.name ] [ questionTitle question.label ]
         , helpText question.help
         , input
         ]
 
 
-questionLegend : String -> Required -> Html msg
-questionLegend label required =
+questionLegend : String -> Html msg
+questionLegend label =
     Html.legend
         [ Attr.style "padding" "0"
         , Attr.style "margin-bottom" "8px"
         ]
-        [ questionTitle label required ]
+        [ questionTitle label ]
 
 
-questionTitle : String -> Required -> Html msg
-questionTitle label required =
+questionTitle : String -> Html msg
+questionTitle label =
     Html.span
         [ Attr.style "font-size" "18px"
         , Attr.style "font-weight" "600"
         , Attr.style "color" Style.textStrong
         ]
-        (case required of
-            Required ->
-                [ Html.text label
-                , Html.span [ Attr.style "color" Style.accent, Attr.attribute "aria-hidden" "true" ] [ Html.text " *" ]
-                ]
-
-            Optional ->
-                [ Html.text label ]
-        )
+        [ Html.text label ]
 
 
 helpText : String -> Html msg
@@ -923,7 +929,7 @@ consentView =
             , Attr.value "accepted"
             , Attr.required True
             ]
-            "I agree to AI Safety Sweden storing and processing the personal data in this form in order to handle my membership. *"
+            "I agree to AI Safety Sweden storing and processing the personal data in this form in order to handle my membership."
         ]
 
 
